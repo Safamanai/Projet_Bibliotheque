@@ -1,0 +1,357 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Bibliothèque — Dashboard</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;0,600;0,700;1,300;1,400;1,600&family=DM+Sans:ital,opsz,wght@0,9..40,300;0,9..40,400;0,9..40,500;0,9..40,600;1,9..40,300;1,9..40,400&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+  <style>
+    .dash-wrap {
+      max-width: 1100px;
+      margin: 0 auto;
+      padding: 2rem 2.5rem 4rem;
+      display: flex;
+      flex-direction: column;
+      gap: 1.5rem;
+    }
+
+    /* ── KPI Row ── */
+    .top-row {
+      display: grid;
+      grid-template-columns: 240px 1fr;
+      gap: 1.25rem;
+    }
+    .kpi-main {
+      background: linear-gradient(135deg, var(--ink) 0%, #5a2a10 100%);
+      color: white;
+      border-radius: var(--radius-l);
+      padding: 2rem 1.75rem;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      box-shadow: var(--shadow-m);
+      position: relative;
+      overflow: hidden;
+    }
+    .kpi-main::after {
+      content: '📚';
+      position: absolute;
+      right: -8px; bottom: -8px;
+      font-size: 5.5rem;
+      opacity: .1;
+      pointer-events: none;
+    }
+    .kpi-main .kpi-label {
+      font-size: .78rem;
+      letter-spacing: .1em;
+      text-transform: uppercase;
+      opacity: .7;
+    }
+    .kpi-main .kpi-value {
+      font-family: var(--ff-display);
+      font-size: 4rem;
+      font-weight: 700;
+      line-height: 1;
+      margin: .3rem 0;
+    }
+    .kpi-main .kpi-sub {
+      font-size: .85rem;
+      opacity: .6;
+      font-style: italic;
+    }
+
+    .kpi-mini-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      grid-template-rows: 1fr 1fr;
+      gap: 1rem;
+    }
+    .kpi-mini {
+      background: var(--white);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-l);
+      padding: 1.1rem 1.3rem;
+      display: flex;
+      align-items: center;
+      gap: 1rem;
+      box-shadow: var(--shadow-s);
+      transition: box-shadow .2s;
+    }
+    .kpi-mini:hover { box-shadow: var(--shadow-m); }
+    .kpi-mini-icon { font-size: 1.75rem; }
+    .kpi-mini-val {
+      font-family: var(--ff-display);
+      font-size: 2rem;
+      font-weight: 700;
+      color: var(--ink);
+      line-height: 1;
+    }
+    .kpi-mini-lbl { font-size: .8rem; color: var(--muted); font-style: italic; margin-top: .1rem; }
+    .kpi-mini.vert  .kpi-mini-val { color: var(--vert); }
+    .kpi-mini.rouge .kpi-mini-val { color: var(--rouge); }
+    .kpi-mini.or    .kpi-mini-val { color: var(--or); }
+
+    /* ── Mid Row ── */
+    .mid-row {
+      display: grid;
+      grid-template-columns: 1fr 300px;
+      gap: 1.25rem;
+    }
+
+    .card {
+      background: var(--white);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-l);
+      overflow: hidden;
+      box-shadow: var(--shadow-s);
+    }
+    .card-head {
+      padding: 1.1rem 1.4rem;
+      border-bottom: 1px solid var(--border);
+      font-family: var(--ff-display);
+      font-size: 1rem;
+      font-weight: 600;
+      color: var(--ink);
+      display: flex;
+      align-items: center;
+      gap: .5rem;
+    }
+    .card-body { padding: 1.25rem 1.4rem; }
+
+    /* Statuts */
+    .status-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: .9rem 1.4rem;
+      border-bottom: 1px solid var(--border);
+    }
+    .status-row:last-child { border-bottom: none; }
+    .status-left { display: flex; align-items: center; gap: .7rem; }
+    .status-dot { width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; }
+    .status-label { font-weight: 500; font-size: .9rem; color: var(--ink-2); }
+    .bar-wrap { height: 5px; background: var(--bg-2); border-radius: 3px; width: 110px; margin-top: .25rem; }
+    .bar-fill { height: 100%; border-radius: 3px; transition: width .7s ease; }
+    .status-count { font-family: var(--ff-display); font-size: 1.4rem; font-weight: 700; }
+
+    /* Recent table */
+    .recent-table { width: 100%; border-collapse: collapse; }
+    .recent-table th {
+      background: var(--bg-2);
+      padding: .6rem 1rem;
+      text-align: left;
+      font-size: .73rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: .07em;
+      color: var(--muted);
+    }
+    .recent-table td {
+      padding: .72rem 1rem;
+      font-size: .88rem;
+      border-top: 1px solid var(--border);
+      color: var(--ink-2);
+      vertical-align: middle;
+    }
+    .recent-table tr:hover td { background: var(--bg); }
+    .recent-table a { color: var(--rouge); text-decoration: none; font-size: .8rem; font-weight: 400; }
+
+    @media (max-width: 768px) {
+      .top-row, .mid-row { grid-template-columns: 1fr; }
+      .kpi-mini-grid { grid-template-columns: 1fr 1fr; }
+      .dash-wrap { padding: 1rem 1.25rem 3rem; }
+    }
+  </style>
+</head>
+<body>
+
+<nav class="nav">
+  <a href="/" class="nav-brand"><span class="nav-icon">📚</span> Bibliothèque <em>Numérique</em></a>
+  <div class="nav-links">
+    <a href="/"          class="nav-link">Catalogue</a>
+    <a href="/auteurs"   class="nav-link">Auteurs</a>
+    <a href="/chat"      class="nav-link">Chatbot IA</a>
+    <a href="/dashboard" class="nav-link active">Dashboard</a>
+  </div>
+</nav>
+
+<header class="hero">
+  <div class="hero-inner">
+    <span class="hero-rule"></span>
+    <h1>Tableau de <em>bord</em></h1>
+    <p>Statistiques globales de la bibliothèque en temps réel</p>
+  </div>
+</header>
+
+<div class="dash-wrap">
+
+  <!-- KPI row -->
+  <div class="top-row">
+    <div class="kpi-main">
+      <div class="kpi-label">Total livres</div>
+      <div class="kpi-value" id="kpi-total">—</div>
+      <div class="kpi-sub" id="kpi-sub">dans le catalogue</div>
+    </div>
+    <div class="kpi-mini-grid">
+      <div class="kpi-mini vert">
+        <div class="kpi-mini-icon">✅</div>
+        <div>
+          <div class="kpi-mini-val" id="kpi-dispo">—</div>
+          <div class="kpi-mini-lbl">Disponibles</div>
+        </div>
+      </div>
+      <div class="kpi-mini rouge">
+        <div class="kpi-mini-icon">📖</div>
+        <div>
+          <div class="kpi-mini-val" id="kpi-emp">—</div>
+          <div class="kpi-mini-lbl">Empruntés</div>
+        </div>
+      </div>
+      <div class="kpi-mini or">
+        <div class="kpi-mini-icon">🔖</div>
+        <div>
+          <div class="kpi-mini-val" id="kpi-res">—</div>
+          <div class="kpi-mini-lbl">Réservés</div>
+        </div>
+      </div>
+      <div class="kpi-mini">
+        <div class="kpi-mini-icon">✍️</div>
+        <div>
+          <div class="kpi-mini-val" id="kpi-aut">—</div>
+          <div class="kpi-mini-lbl">Auteurs</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Mid row -->
+  <div class="mid-row">
+    <div class="card">
+      <div class="card-head">📚 Livres par catégorie</div>
+      <div class="card-body">
+        <canvas id="catChart" style="max-height:230px"></canvas>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-head">📊 Répartition des statuts</div>
+      <div id="status-rows" style="padding:.5rem 0">
+        <div class="status-row"><span style="color:var(--muted);font-style:italic;padding:.5rem">Chargement…</span></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Recent books -->
+  <div class="card">
+    <div class="card-head" style="justify-content:space-between">
+      <span>🗂️ Derniers livres ajoutés</span>
+      <a href="/" style="font-size:.8rem;color:var(--rouge);font-weight:400;text-decoration:none">Voir le catalogue →</a>
+    </div>
+    <table class="recent-table">
+      <thead>
+        <tr>
+          <th>ID</th><th>Titre</th><th>Auteur</th><th>Catégorie</th><th>Statut</th>
+        </tr>
+      </thead>
+      <tbody id="recent-body">
+        <tr><td colspan="5" class="loading">Chargement…</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+</div>
+
+<script>
+function esc(s){ return String(s||"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;"); }
+
+async function loadDashboard() {
+  const [stats, charts, livres] = await Promise.all([
+    fetch("/api/dashboard/stats").then(r => r.json()),
+    fetch("/api/dashboard/charts").then(r => r.json()),
+    fetch("/api/livres").then(r => r.json()),
+  ]);
+
+  // KPIs
+  document.getElementById("kpi-total").textContent = stats.total_livres;
+  document.getElementById("kpi-sub").textContent   = `${stats.total_exemplaires} exemplaire${stats.total_exemplaires !== 1 ? "s" : ""} au total`;
+  document.getElementById("kpi-dispo").textContent = stats.disponibles;
+  document.getElementById("kpi-emp").textContent   = stats.empruntes;
+  document.getElementById("kpi-res").textContent   = stats.reserves;
+  document.getElementById("kpi-aut").textContent   = stats.total_auteurs;
+
+  // Statuts
+  const total = stats.total_livres || 1;
+  const statDefs = [
+    { label:"Disponibles", count:stats.disponibles, dot:"#1e6b45", bar:"var(--vert)",  text:"var(--vert)"  },
+    { label:"Empruntés",   count:stats.empruntes,   dot:"#c0392b", bar:"var(--rouge)", text:"var(--rouge)" },
+    { label:"Réservés",    count:stats.reserves,    dot:"#b8860b", bar:"var(--or)",    text:"var(--or)"    },
+  ];
+  document.getElementById("status-rows").innerHTML = statDefs.map(s => {
+    const pct = Math.round((s.count / total) * 100);
+    return `
+      <div class="status-row">
+        <div class="status-left">
+          <div class="status-dot" style="background:${s.dot}"></div>
+          <div>
+            <div class="status-label">${s.label}</div>
+            <div class="bar-wrap">
+              <div class="bar-fill" style="width:${pct}%;background:${s.bar}"></div>
+            </div>
+          </div>
+        </div>
+        <div class="status-count" style="color:${s.text}">${s.count}</div>
+      </div>`;
+  }).join("");
+
+  // Chart catégories
+  const PALETTE = ["#8b1a1a","#b8860b","#1a5c2e","#2c4a7c","#6b3a72","#2a6e6e","#7a5c1a","#3d5a3d","#5a3a10","#1a3a5a"];
+  const cats = charts.categories || [];
+  new Chart(document.getElementById("catChart"), {
+    type: "bar",
+    data: {
+      labels:   cats.map(c => c.categorie),
+      datasets: [{
+        data:            cats.map(c => c.count),
+        backgroundColor: cats.map((_,i) => PALETTE[i % PALETTE.length] + "bb"),
+        borderColor:     cats.map((_,i) => PALETTE[i % PALETTE.length]),
+        borderWidth: 1,
+        borderRadius: 6,
+      }],
+    },
+    options: {
+      indexAxis: "y",
+      responsive: true,
+      plugins: { legend: { display: false } },
+      scales: {
+        x: {
+          grid: { color: "#ede8db" },
+          ticks: { stepSize:1, font:{ family:"DM Sans", size:11 } }
+        },
+        y: {
+          grid: { display: false },
+          ticks: { font:{ family:"DM Sans", size:12 } }
+        },
+      },
+    },
+  });
+
+  // Tableau derniers livres
+  const recent = [...livres].sort((a,b) => b.id_livre - a.id_livre).slice(0,10);
+  const badgeClass = {"disponible":"badge-disponible","emprunté":"badge-emprunté","réservé":"badge-réservé"};
+  document.getElementById("recent-body").innerHTML = recent.map(l => `
+    <tr>
+      <td style="font-family:var(--ff-mono);font-size:.78rem;color:var(--muted)">#${l.id_livre}</td>
+      <td><strong>${esc(l.titre)}</strong></td>
+      <td>${esc(l.auteur)}</td>
+      <td><span class="cat-chip">${esc(l.categorie||"—")}</span></td>
+      <td><span class="badge ${badgeClass[l.statut]||""}">${esc(l.statut)}</span></td>
+    </tr>`).join("");
+}
+
+loadDashboard();
+</script>
+</body>
+</html>

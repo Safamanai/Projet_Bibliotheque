@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Bibliothèque — Catalogue</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;0,600;0,700;1,300;1,400;1,600&family=DM+Sans:ital,opsz,wght@0,9..40,300;0,9..40,400;0,9..40,500;0,9..40,600;1,9..40,300;1,9..40,400&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+
+<nav class="nav">
+  <a href="/" class="nav-brand"><span class="nav-icon">📚</span> Bibliothèque <em>Numérique</em></a>
+  <div class="nav-links">
+    <a href="/"          class="nav-link active">Catalogue</a>
+    <a href="/auteurs"   class="nav-link">Auteurs</a>
+    <a href="/chat"      class="nav-link">Chatbot IA</a>
+    <a href="/dashboard" class="nav-link">Dashboard</a>
+  </div>
+</nav>
+
+<header class="hero">
+  <div class="hero-inner">
+    <span class="hero-rule"></span>
+    <h1>Catalogue des <em>livres</em></h1>
+    <p>Consultez, ajoutez et gérez l'ensemble des ouvrages de la bibliothèque</p>
+  </div>
+</header>
+
+<div class="toolbar">
+  <div class="search-box">
+    <span class="search-icon">🔍</span>
+    <input type="text" id="search-input" placeholder="Rechercher par titre, auteur, catégorie…" oninput="applyFilters()">
+  </div>
+  <div class="filter-tabs">
+    <button class="filter-tab active"  data-statut=""           onclick="setFilter(this)">Tous</button>
+    <button class="filter-tab"         data-statut="disponible" onclick="setFilter(this)">✅ Disponibles</button>
+    <button class="filter-tab"         data-statut="emprunté"   onclick="setFilter(this)">🔴 Empruntés</button>
+    <button class="filter-tab"         data-statut="réservé"    onclick="setFilter(this)">🟡 Réservés</button>
+  </div>
+  <button class="btn btn-primary" onclick="openModal()">+ Ajouter un livre</button>
+</div>
+
+<div class="stats-bar" id="stats-bar"></div>
+
+<div class="table-wrap">
+  <table class="table" id="livres-table">
+    <thead>
+      <tr>
+        <th>ID</th>
+        <th>Titre</th>
+        <th>Auteur</th>
+        <th>Catégorie</th>
+        <th>Année</th>
+        <th style="text-align:center">Qté</th>
+        <th>Statut</th>
+        <th>Actions</th>
+      </tr>
+    </thead>
+    <tbody id="livres-body">
+      <tr><td colspan="8" class="loading">Chargement du catalogue…</td></tr>
+    </tbody>
+  </table>
+</div>
+
+<!-- Modal Ajouter / Modifier -->
+<div class="modal-overlay" id="modal-overlay" onclick="closeModal(event)">
+  <div class="modal">
+    <div class="modal-header">
+      <h2 id="modal-title">Ajouter un livre</h2>
+      <button class="modal-close" onclick="closeModal()">✕</button>
+    </div>
+    <form id="livre-form" onsubmit="saveLivre(event)">
+      <input type="hidden" id="form-id">
+      <div class="form-grid">
+        <div class="form-group full">
+          <label>Titre *</label>
+          <input type="text" id="form-titre" required placeholder="Titre du livre">
+        </div>
+        <div class="form-group">
+          <label>Auteur *</label>
+          <input type="text" id="form-auteur" required placeholder="Nom de l'auteur">
+        </div>
+        <div class="form-group">
+          <label>Catégorie</label>
+          <select id="form-categorie">
+            <option>Roman</option>
+            <option>Science-Fiction</option>
+            <option>Fantastique</option>
+            <option>Histoire</option>
+            <option>Science</option>
+            <option>Informatique</option>
+            <option>Poésie</option>
+            <option>Philosophie</option>
+            <option>Biographie</option>
+            <option>Général</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label>Année de publication</label>
+          <input type="number" id="form-annee" placeholder="ex : 1984" min="0" max="2099">
+        </div>
+        <div class="form-group">
+          <label>Quantité disponible</label>
+          <input type="number" id="form-quantite" value="1" min="0">
+        </div>
+        <div class="form-group">
+          <label>Statut</label>
+          <select id="form-statut">
+            <option value="disponible">Disponible</option>
+            <option value="emprunté">Emprunté</option>
+            <option value="réservé">Réservé</option>
+          </select>
+        </div>
+      </div>
+      <div class="form-actions">
+        <button type="button" class="btn btn-secondary" onclick="closeModal()">Annuler</button>
+        <button type="submit" class="btn btn-primary">Enregistrer</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+<script src="{{ url_for('static', filename='script.js') }}"></script>
+</body>
+</html>

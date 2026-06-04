@@ -1,0 +1,281 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Bibliothèque — Chatbot IA</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;0,600;0,700;1,300;1,400;1,600&family=DM+Sans:ital,opsz,wght@0,9..40,300;0,9..40,400;0,9..40,500;0,9..40,600;1,9..40,300;1,9..40,400&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+
+<nav class="nav">
+  <a href="/" class="nav-brand"><span class="nav-icon">📚</span> Bibliothèque <em>Numérique</em></a>
+  <div class="nav-links">
+    <a href="/"          class="nav-link">Catalogue</a>
+    <a href="/auteurs"   class="nav-link">Auteurs</a>
+    <a href="/chat"      class="nav-link active">Chatbot IA</a>
+    <a href="/dashboard" class="nav-link">Dashboard</a>
+  </div>
+</nav>
+
+<header class="hero">
+  <div class="hero-inner">
+    <span class="hero-rule"></span>
+    <h1>Assistant <em>bibliothécaire</em></h1>
+    <p>Posez vos questions sur les livres en langage naturel</p>
+  </div>
+</header>
+
+<div class="suggestions" id="suggestions">
+  <p class="suggestions-label">Essayez par exemple :</p>
+  <div class="suggestions-grid">
+    <button class="suggestion-chip" onclick="sendSuggestion(this)">Est-ce que Les Misérables est disponible ?</button>
+    <button class="suggestion-chip" onclick="sendSuggestion(this)">Recommande-moi un roman romantique.</button>
+    <button class="suggestion-chip" onclick="sendSuggestion(this)">Je cherche un livre de Victor Hugo.</button>
+    <button class="suggestion-chip" onclick="sendSuggestion(this)">Quels livres sont actuellement empruntés ?</button>
+    <button class="suggestion-chip" onclick="sendSuggestion(this)">Donne-moi un livre de science-fiction disponible.</button>
+    <button class="suggestion-chip" onclick="sendSuggestion(this)">Combien de livres avez-vous en catalogue ?</button>
+  </div>
+</div>
+
+<div class="chat-wrapper">
+  <div class="messages" id="messages"></div>
+
+  <div class="chat-input-bar">
+    <button class="btn btn-secondary btn-clear" onclick="clearChat()" title="Effacer la conversation">🗑️</button>
+    <input
+      type="text"
+      id="chat-input"
+      placeholder="Posez votre question sur les livres…"
+      autocomplete="off"
+      onkeydown="if(event.key==='Enter' && !event.shiftKey){ event.preventDefault(); sendMessage(); }"
+    >
+    <button class="btn btn-primary btn-send" id="send-btn" onclick="sendMessage()">Envoyer</button>
+  </div>
+</div>
+
+<script>
+  const messagesEl = document.getElementById("messages");
+  const inputEl    = document.getElementById("chat-input");
+  const sendBtn    = document.getElementById("send-btn");
+  const suggestEl  = document.getElementById("suggestions");
+
+  let history = [];   // [{role, content}]
+
+  // ── Rendu Markdown ──────────────────────────────────────
+  function renderMarkdown(text) {
+    let html = text
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;");
+
+    // Blocs de code
+    html = html.replace(/```([\s\S]*?)```/g, (_, code) =>
+      `<pre><code>${code.trim()}</code></pre>`
+    );
+    // Inline code
+    html = html.replace(/`([^`]+)`/g, "<code>$1</code>");
+
+    // Titres
+    html = html
+      .replace(/^### (.+)$/gm, "<h3>$1</h3>")
+      .replace(/^## (.+)$/gm,  "<h2>$1</h2>")
+      .replace(/^# (.+)$/gm,   "<h1>$1</h1>");
+
+    // Blockquote
+    html = html.replace(/^> (.+)$/gm, "<blockquote>$1</blockquote>");
+
+    // Gras et italique
+    html = html
+      .replace(/\*\*\*(.+?)\*\*\*/g, "<strong><em>$1</em></strong>")
+      .replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>")
+      .replace(/\*(.+?)\*/g, "<em>$1</em>");
+
+    // Listes à puces
+    html = html.replace(/((?:^[ \t]*[-*] .+\n?)+)/gm, match => {
+      const items = match.trim().split(/\n/).map(line =>
+        `<li>${line.replace(/^[ \t]*[-*] /, "")}</li>`
+      ).join("");
+      return `<ul>${items}</ul>`;
+    });
+
+    // Paragraphes
+    const blocks = html.split(/\n{2,}/);
+    html = blocks.map(b => {
+      b = b.replace(/\n/g, "<br>");
+      if (/^<(h[123]|ul|ol|pre|blockquote)/.test(b.trim())) return b;
+      return `<p>${b}</p>`;
+    }).join("");
+
+    return html;
+  }
+
+  function escHtml(str) {
+    return String(str || "")
+      .replace(/&/g,"&amp;").replace(/</g,"&lt;")
+      .replace(/>/g,"&gt;").replace(/"/g,"&quot;");
+  }
+
+  // ── Messages ─────────────────────────────────────────────
+  function appendMessage(role, text, isMarkdown = false) {
+    const div = document.createElement("div");
+    div.className = `message message-${role}`;
+    const content = isMarkdown
+      ? renderMarkdown(text)
+      : escHtml(text).replace(/\n/g, "<br>");
+    div.innerHTML = `
+      <div class="message-avatar">${role === "user" ? "👤" : "🤖"}</div>
+      <div class="message-bubble">${content}</div>
+    `;
+    messagesEl.appendChild(div);
+    messagesEl.scrollTop = messagesEl.scrollHeight;
+  }
+
+  function appendError(text) {
+    const div = document.createElement("div");
+    div.className = "message message-bot";
+    div.innerHTML = `
+      <div class="message-avatar">⚠️</div>
+      <div class="message-bubble" style="border-left:3px solid var(--rouge);color:var(--rouge)">
+        <strong>Erreur :</strong> ${escHtml(text)}
+      </div>
+    `;
+    messagesEl.appendChild(div);
+    messagesEl.scrollTop = messagesEl.scrollHeight;
+  }
+
+  function appendThinking() {
+    const div = document.createElement("div");
+    div.className = "message message-bot";
+    div.id = "thinking";
+    div.innerHTML = `
+      <div class="message-avatar">🤖</div>
+      <div class="message-bubble dots-bubble">
+        <span class="dot"></span>
+        <span class="dot"></span>
+        <span class="dot"></span>
+      </div>
+    `;
+    messagesEl.appendChild(div);
+    messagesEl.scrollTop = messagesEl.scrollHeight;
+  }
+  function removeThinking() { document.getElementById("thinking")?.remove(); }
+
+  // ── Envoi ─────────────────────────────────────────────────
+  async function sendMessage() {
+    const msg = inputEl.value.trim();
+    if (!msg) return;
+
+    suggestEl.style.display = "none";
+    inputEl.value    = "";
+    sendBtn.disabled = true;
+    inputEl.disabled = true;
+
+    appendMessage("user", msg);
+    appendThinking();
+
+    try {
+      const res = await fetch("/api/chat", {
+        method:  "POST",
+        headers: { "Content-Type": "application/json" },
+        body:    JSON.stringify({ message: msg, history }),
+      });
+
+      const ct = res.headers.get("content-type") || "";
+      if (!ct.includes("application/json")) {
+        const raw = await res.text();
+        removeThinking();
+        const match = raw.match(/<title>(.*?)<\/title>/i);
+        appendError(match
+          ? `Erreur serveur : ${match[1]}`
+          : `Réponse non-JSON (statut ${res.status}). Vérifiez que Flask tourne.`
+        );
+        return;
+      }
+
+      const data = await res.json();
+      removeThinking();
+
+      if (!res.ok || data.error) {
+        appendError(data.error || `Erreur serveur (${res.status})`);
+        return;
+      }
+
+      const reply = data.reply;
+      if (!reply) { appendError("Réponse vide."); return; }
+
+      appendMessage("bot", reply, true);
+
+      history.push({ role: "user",      content: msg   });
+      history.push({ role: "assistant", content: reply });
+      if (history.length > 20) history = history.slice(-20);
+
+    } catch (err) {
+      removeThinking();
+      appendError(err.message || "Impossible de joindre le serveur.");
+    } finally {
+      sendBtn.disabled = false;
+      inputEl.disabled = false;
+      inputEl.focus();
+    }
+  }
+
+  function sendSuggestion(btn) {
+    inputEl.value = btn.textContent.trim();
+    sendMessage();
+  }
+
+  function clearChat() {
+    if (!history.length && !messagesEl.children.length) return;
+    if (!confirm("Effacer toute la conversation ?")) return;
+    messagesEl.innerHTML = "";
+    history = [];
+    suggestEl.style.display = "";
+  }
+
+  // ── Vérification de santé au chargement ─────────────────
+  window.addEventListener("DOMContentLoaded", async () => {
+    try {
+      const res  = await fetch("/api/health");
+      const data = await res.json();
+
+      if (!data.api_key_set) {
+        const warn = document.createElement("div");
+        warn.className = "message message-bot";
+        warn.innerHTML = `
+          <div class="message-avatar">⚠️</div>
+          <div class="message-bubble" style="border-left:3px solid var(--or);background:var(--or-l)">
+            <strong>Configuration manquante :</strong>
+            La variable d'environnement <code>ANTHROPIC_API_KEY</code> n'est pas définie.<br>
+            Le chatbot fonctionnera en mode basique (recherche par mots-clés) sans l'IA Claude.
+          </div>
+        `;
+        messagesEl.appendChild(warn);
+      } else if (!data.db_connected) {
+        const warn = document.createElement("div");
+        warn.className = "message message-bot";
+        warn.innerHTML = `
+          <div class="message-avatar">⚠️</div>
+          <div class="message-bubble" style="border-left:3px solid var(--or);background:var(--or-l)">
+            <strong>Base de données inaccessible :</strong>
+            Impossible de se connecter à MySQL. Vérifiez <code>config.py</code>.
+          </div>
+        `;
+        messagesEl.appendChild(warn);
+      } else {
+        // Message de bienvenue
+        appendMessage("bot",
+          "Bonjour ! Je suis votre assistant bibliothécaire IA. Je connais tout le catalogue en temps réel.\n\n" +
+          "Posez-moi n'importe quelle question sur les livres : disponibilité, auteurs, catégories, recommandations…",
+          true
+        );
+      }
+    } catch {
+      // Flask pas encore démarré
+    }
+  });
+</script>
+</body>
+</html>

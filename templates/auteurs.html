@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Bibliothèque — Auteurs</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;0,600;0,700;1,300;1,400;1,600&family=DM+Sans:ital,opsz,wght@0,9..40,300;0,9..40,400;0,9..40,500;0,9..40,600;1,9..40,300;1,9..40,400&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+
+<nav class="nav">
+  <a href="/" class="nav-brand"><span class="nav-icon">📚</span> Bibliothèque <em>Numérique</em></a>
+  <div class="nav-links">
+    <a href="/"          class="nav-link">Catalogue</a>
+    <a href="/auteurs"   class="nav-link active">Auteurs</a>
+    <a href="/chat"      class="nav-link">Chatbot IA</a>
+    <a href="/dashboard" class="nav-link">Dashboard</a>
+  </div>
+</nav>
+
+<header class="hero">
+  <div class="hero-inner">
+    <span class="hero-rule"></span>
+    <h1>Les <em>auteurs</em></h1>
+    <p>Explorez le catalogue par auteur — cliquez sur une carte pour voir les ouvrages</p>
+  </div>
+</header>
+
+<div class="toolbar">
+  <div class="search-box">
+    <span class="search-icon">🔍</span>
+    <input type="text" id="search" placeholder="Rechercher un auteur…" oninput="render()">
+  </div>
+  <select class="filter-select" id="filter" onchange="render()">
+    <option value="">Tous les auteurs</option>
+    <option value="populaire">Plus de 3 livres</option>
+    <option value="disponible">Avec livres disponibles</option>
+  </select>
+  <button class="btn btn-secondary" onclick="load()">🔄 Actualiser</button>
+</div>
+
+<div class="stats-bar" id="stats-bar"></div>
+
+<div class="auteurs-grid" id="grid">
+  <p class="loading" style="grid-column:1/-1">Chargement des auteurs…</p>
+</div>
+
+<script>
+let data = [];
+
+async function load() {
+  document.getElementById("grid").innerHTML =
+    '<p class="loading" style="grid-column:1/-1">Chargement…</p>';
+  try {
+    const res = await fetch("/api/auteurs");
+    data = await res.json();
+    render();
+  } catch {
+    document.getElementById("grid").innerHTML =
+      '<p class="loading" style="grid-column:1/-1">Erreur de chargement.</p>';
+  }
+}
+
+function render() {
+  let list   = [...data];
+  const q      = document.getElementById("search").value.toLowerCase();
+  const filter = document.getElementById("filter").value;
+
+  if (q) list = list.filter(a => a.auteur.toLowerCase().includes(q));
+  if (filter === "populaire")  list = list.filter(a => a.nb_livres > 3);
+  if (filter === "disponible") list = list.filter(a => a.nb_disponibles > 0);
+
+  // Stats bar
+  const totalLivres = list.reduce((s, a) => s + (a.nb_livres || 0), 0);
+  const totalDispo  = list.reduce((s, a) => s + (a.nb_disponibles || 0), 0);
+  document.getElementById("stats-bar").innerHTML = `
+    <div class="stat-card"><strong>${list.length}</strong> auteur${list.length !== 1 ? "s" : ""}</div>
+    <div class="stat-card"><strong>${totalLivres}</strong> livre${totalLivres !== 1 ? "s" : ""}</div>
+    <div class="stat-card"><strong>${totalDispo}</strong> disponible${totalDispo !== 1 ? "s" : ""}</div>
+  `;
+
+  if (!list.length) {
+    document.getElementById("grid").innerHTML =
+      '<p class="loading" style="grid-column:1/-1">Aucun auteur trouvé.</p>';
+    return;
+  }
+
+  const badgeClass = {
+    "disponible": "badge-disponible",
+    "emprunté":   "badge-emprunté",
+    "réservé":    "badge-réservé",
+  };
+
+  document.getElementById("grid").innerHTML = list.map((a, idx) => {
+    const initiale = (a.auteur || "?").trim()[0].toUpperCase();
+    const cats     = (a.categories || "").split(",").filter(Boolean);
+    const livres   = Array.isArray(a.livres) ? a.livres : [];
+
+    // Couleur d'avatar déterministe selon l'index
+    const avatarColors = [
+      "linear-gradient(135deg,#1a1208,#c0392b)",
+      "linear-gradient(135deg,#1e3a5f,#1e6b45)",
+      "linear-gradient(135deg,#5a1a6e,#b8860b)",
+      "linear-gradient(135deg,#1a4a3a,#2c7a2c)",
+      "linear-gradient(135deg,#3a1a5a,#962d22)",
+    ];
+    const avatarBg = avatarColors[idx % avatarColors.length];
+
+    return `
+    <div class="auteur-card">
+      <div class="auteur-header" onclick="toggle(this)">
+        <div class="auteur-avatar" style="background:${avatarBg}">${initiale}</div>
+        <div class="auteur-info">
+          <div class="auteur-name">${esc(a.auteur)}</div>
+          <div class="auteur-meta">
+            ${a.nb_livres} livre${a.nb_livres !== 1 ? "s" : ""} ·
+            ${a.total_exemplaires} exemplaire${a.total_exemplaires !== 1 ? "s" : ""}
+          </div>
+          <div class="auteur-cats">
+            ${cats.map(c => `<span class="cat-chip">${esc(c.trim())}</span>`).join("")}
+          </div>
+        </div>
+        <button class="expand-btn" aria-label="Développer">▾</button>
+      </div>
+
+      <div class="auteur-stats">
+        <div class="a-stat ok">
+          <strong>${a.nb_disponibles}</strong>
+          Disponibles
+        </div>
+        <div class="a-stat ko">
+          <strong>${a.nb_empruntes}</strong>
+          Empruntés
+        </div>
+        <div class="a-stat rr">
+          <strong>${a.nb_reserves}</strong>
+          Réservés
+        </div>
+      </div>
+
+      <div class="auteur-livres">
+        ${livres.length
+          ? livres.map(l => `
+            <div class="livre-row">
+              <div class="livre-titre">${esc(l.titre)}</div>
+              <div class="livre-annee">${l.annee_publication || "—"}</div>
+              <span class="badge ${badgeClass[l.statut] || ""}">${esc(l.statut)}</span>
+            </div>`).join("")
+          : '<div class="livre-row" style="color:var(--muted);font-style:italic">Aucun livre.</div>'
+        }
+      </div>
+    </div>`;
+  }).join("");
+}
+
+function toggle(header) {
+  const livresDiv = header.parentElement.querySelector(".auteur-livres");
+  const btn       = header.querySelector(".expand-btn");
+  livresDiv.classList.toggle("open");
+  btn.classList.toggle("open");
+}
+
+function esc(str) {
+  return String(str || "")
+    .replace(/&/g,"&amp;").replace(/</g,"&lt;")
+    .replace(/>/g,"&gt;").replace(/"/g,"&quot;");
+}
+
+load();
+</script>
+</body>
+</html>
